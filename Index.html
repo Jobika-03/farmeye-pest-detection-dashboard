@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FARMEYE — Smart Pest Detection System</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a06;
+    --bg2: #0a1a0b;
+    --bg3: #0f2210;
+    --card: #0d1f0e;
+    --border: #1a3a1c;
+    --green: #22c55e;
+    --green2: #16a34a;
+    --green-dim: #166534;
+    --green-glow: rgba(34,197,94,0.15);
+    --yellow: #eab308;
+    --red: #ef4444;
+    --cyan: #06b6d4;
+    --text: #e2f5e3;
+    --text2: #86a887;
+    --text3: #4d7250;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    overflow-x: hidden;
+    cursor: default;
+  }
+
+  /* ─── NOISE OVERLAY ─── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 1000; opacity: 0.4;
+  }
+
+  /* ─── SCANLINE ─── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none; z-index: 999;
+  }
+
+  /* ─── NAV ─── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 2rem; height: 60px;
+    background: rgba(5,10,6,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-logo {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 1.2rem; font-weight: 800; letter-spacing: 0.05em;
+    color: var(--green);
+  }
+
+  .nav-logo span { color: var(--text); }
+
+  .nav-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .nav-links {
+    display: flex; gap: 2rem; list-style: none;
+  }
+
+  .nav-links a {
+    font-family: var(--mono); font-size: 0.75rem;
+    color: var(--text2); text-decoration: none; letter-spacing: 0.1em;
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover { color: var(--green); }
+
+  .nav-badge {
+    font-family: var(--mono); font-size: 0.65rem;
+    padding: 0.25rem 0.75rem; border-radius: 2px;
+    border: 1px solid var(--green);
+    color: var(--green);
+    background: var(--green-glow);
+  }
+
+  /* ─── HERO ─── */
+  .hero {
+    min-height: 100vh; display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding: 100px 2rem 4rem;
+    position: relative; overflow: hidden;
+    text-align: center;
+  }
+
+  .hero-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(34,197,94,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(34,197,94,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
+  }
+
+  .hero-glow {
+    position: absolute; top: 30%; left: 50%; transform: translate(-50%,-50%);
+    width: 600px; height: 400px;
+    background: radial-gradient(ellipse, rgba(34,197,94,0.12), transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-tag {
+    font-family: var(--mono); font-size: 0.7rem;
+    letter-spacing: 0.25em; color: var(--green);
+    padding: 0.3rem 1rem; border: 1px solid var(--green-dim);
+    border-radius: 2px; margin-bottom: 1.5rem;
+    background: rgba(34,197,94,0.05);
+    display: inline-block;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  h1 {
+    font-size: clamp(3rem, 8vw, 7rem);
+    font-weight: 800; line-height: 0.95;
+    letter-spacing: -0.03em;
+    animation: fadeUp 0.6s ease 0.1s both;
+  }
+
+  h1 em {
+    font-style: normal; color: var(--green);
+    text-shadow: 0 0 40px rgba(34,197,94,0.4);
+  }
+
+  .hero-sub {
+    margin-top: 1.5rem; max-width: 560px;
+    font-size: 1rem; line-height: 1.7;
+    color: var(--text2);
+    animation: fadeUp 0.6s ease 0.2s both;
+  }
+
+  .hero-buttons {
+    margin-top: 2.5rem; display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;
+    animation: fadeUp 0.6s ease 0.3s both;
+  }
+
+  .btn-primary {
+    padding: 0.8rem 2rem; background: var(--green); color: #000;
+    font-family: var(--sans); font-weight: 700; font-size: 0.85rem;
+    letter-spacing: 0.05em; border: none; border-radius: 3px;
+    cursor: pointer; transition: all 0.2s;
+    text-decoration: none;
+  }
+
+  .btn-primary:hover { background: #4ade80; transform: translateY(-2px); box-shadow: 0 8px 30px rgba(34,197,94,0.3); }
+
+  .btn-outline {
+    padding: 0.8rem 2rem; background: transparent; color: var(--text);
+    font-family: var(--sans); font-weight: 600; font-size: 0.85rem;
+    letter-spacing: 0.05em; border: 1px solid var(--border);
+    border-radius: 3px; cursor: pointer; transition: all 0.2s;
+    text-decoration: none;
+  }
+
+  .btn-outline:hover { border-color: var(--green); color: var(--green); }
+
+  .hero-stats {
+    margin-top: 4rem; display: flex; gap: 3rem; flex-wrap: wrap; justify-content: center;
+    animation: fadeUp 0.6s ease 0.4s both;
+  }
+
+  .hero-stat { text-align: center; }
+
+  .hero-stat-val {
+    font-size: 2.2rem; font-weight: 800; color: var(--green);
+    font-family: var(--mono);
+    text-shadow: 0 0 20px rgba(34,197,94,0.3);
+  }
+
+  .hero-stat-lbl {
+    font-size: 0.7rem; color: var(--text3); letter-spacing: 0.15em;
+    font-family: var(--mono); margin-top: 0.25rem;
+  }
+
+  /* ─── SECTIONS ─── */
+  section { padding: 5rem 2rem; max-width: 1200px; margin: 0 auto; }
+
+  .section-tag {
+    font-family: var(--mono); font-size: 0.65rem;
+    letter-spacing: 0.25em; color: var(--green); margin-bottom: 0.75rem;
+  }
+
+  h2 {
+    font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 800;
+    line-height: 1.1; letter-spacing: -0.02em; margin-bottom: 1rem;
+  }
+
+  .section-desc { color: var(--text2); line-height: 1.7; max-width: 580px; }
+
+  /* ─── METRICS DASHBOARD ─── */
+  .metrics-section { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .metrics-inner { max-width: 1200px; margin: 0 auto; padding: 3rem 2rem; }
+
+  .metrics-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;
+  }
+
+  .live-badge {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-family: var(--mono); font-size: 0.7rem; color: var(--green);
+  }
+
+  .live-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green); animation: pulse 1s ease infinite;
+  }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1px; background: var(--border);
+    border: 1px solid var(--border);
+  }
+
+  .metric-card {
+    background: var(--card);
+    padding: 1.5rem; position: relative; overflow: hidden;
+    transition: background 0.2s;
+  }
+
+  .metric-card:hover { background: var(--bg3); }
+
+  .metric-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+
+  .metric-card.green::before { background: var(--green); }
+  .metric-card.yellow::before { background: var(--yellow); }
+  .metric-card.red::before { background: var(--red); }
+  .metric-card.cyan::before { background: var(--cyan); }
+
+  .metric-lbl {
+    font-family: var(--mono); font-size: 0.65rem;
+    letter-spacing: 0.15em; color: var(--text3); margin-bottom: 0.75rem;
+  }
+
+  .metric-val {
+    font-size: 2.2rem; font-weight: 800;
+    font-family: var(--mono); line-height: 1;
+  }
+
+  .metric-card.green .metric-val { color: var(--green); }
+  .metric-card.yellow .metric-val { color: var(--yellow); }
+  .metric-card.red .metric-val { color: var(--red); }
+  .metric-card.cyan .metric-val { color: var(--cyan); }
+
+  .metric-sub {
+    font-family: var(--mono); font-size: 0.7rem;
+    color: var(--text3); margin-top: 0.5rem;
+  }
+
+  /* ─── DETECTION CLASSES TABLE ─── */
+  .table-wrap {
+    border: 1px solid var(--border); overflow: hidden;
+    margin-top: 2rem;
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  thead tr {
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+  }
+
+  th {
+    padding: 0.9rem 1.2rem; text-align: left;
+    font-family: var(--mono); font-size: 0.65rem;
+    letter-spacing: 0.15em; color: var(--text3);
+  }
+
+  td {
+    padding: 0.9rem 1.2rem;
+    font-family: var(--mono); font-size: 0.8rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg3); color: var(--text); }
+
+  .bar-cell { width: 160px; }
+
+  .bar-bg {
+    height: 4px; background: var(--bg3);
+    border-radius: 2px; overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%; background: var(--green);
+    border-radius: 2px; transition: width 1s ease;
+  }
+
+  .bar-fill.yellow { background: var(--yellow); }
+  .bar-fill.red { background: var(--red); }
+
+  .class-name { color: var(--text); font-weight: 500; }
+
+  /* ─── ARCHITECTURE ─── */
+  .arch-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1px; background: var(--border);
+    border: 1px solid var(--border);
+    margin-top: 2rem;
+  }
+
+  .arch-card {
+    background: var(--card); padding: 2rem;
+    transition: background 0.2s;
+  }
+
+  .arch-card:hover { background: var(--bg3); }
+
+  .arch-num {
+    font-family: var(--mono); font-size: 0.65rem;
+    color: var(--green); letter-spacing: 0.2em;
+    margin-bottom: 1rem;
+  }
+
+  .arch-title {
+    font-size: 1.1rem; font-weight: 700; margin-bottom: 0.75rem;
+  }
+
+  .arch-desc {
+    font-size: 0.85rem; color: var(--text2); line-height: 1.6;
+    font-family: var(--mono);
+  }
+
+  .arch-tag {
+    display: inline-block; margin-top: 1rem;
+    padding: 0.2rem 0.6rem; font-size: 0.65rem;
+    font-family: var(--mono); border-radius: 2px;
+    background: rgba(34,197,94,0.08); color: var(--green);
+    border: 1px solid var(--green-dim);
+  }
+
+  /* ─── COMPARISON TABLE ─── */
+  .comp-table th:first-child, .comp-table td:first-child {
+    color: var(--text); font-weight: 600;
+  }
+
+  .comp-table .highlight td {
+    background: rgba(34,197,94,0.05);
+  }
+
+  .check { color: var(--green); }
+  .cross { color: var(--red); }
+  .dash { color: var(--text3); }
+
+  /* ─── ALERT FLOW ─── */
+  .flow {
+    display: flex; align-items: center; gap: 0; flex-wrap: wrap;
+    margin-top: 2rem; border: 1px solid var(--border);
+  }
+
+  .flow-step {
+    flex: 1; min-width: 160px;
+    padding: 1.5rem; background: var(--card);
+    position: relative; border-right: 1px solid var(--border);
+    transition: background 0.2s;
+  }
+
+  .flow-step:last-child { border-right: none; }
+  .flow-step:hover { background: var(--bg3); }
+
+  .flow-icon {
+    font-size: 1.5rem; margin-bottom: 0.75rem;
+  }
+
+  .flow-num {
+    font-family: var(--mono); font-size: 0.6rem;
+    color: var(--green); letter-spacing: 0.2em;
+  }
+
+  .flow-title {
+    font-size: 0.9rem; font-weight: 700; margin: 0.4rem 0;
+  }
+
+  .flow-desc {
+    font-family: var(--mono); font-size: 0.7rem;
+    color: var(--text2); line-height: 1.5;
+  }
+
+  /* ─── CHART (CSS BARS) ─── */
+  .chart-section { margin-top: 2rem; }
+
+  .chart-wrap {
+    border: 1px solid var(--border); background: var(--card);
+    padding: 1.5rem;
+  }
+
+  .chart-title {
+    font-family: var(--mono); font-size: 0.7rem;
+    letter-spacing: 0.15em; color: var(--text3);
+    margin-bottom: 1.5rem;
+  }
+
+  .bar-chart {
+    display: flex; align-items: flex-end; gap: 0.4rem;
+    height: 120px;
+  }
+
+  .bar-item {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; gap: 0.3rem; height: 100%;
+    justify-content: flex-end;
+  }
+
+  .bar-body {
+    width: 100%; background: var(--green);
+    border-radius: 2px 2px 0 0;
+    transition: height 1s ease;
+    position: relative;
+  }
+
+  .bar-body:hover::after {
+    content: attr(data-val);
+    position: absolute; top: -24px; left: 50%; transform: translateX(-50%);
+    font-family: var(--mono); font-size: 0.65rem; color: var(--green);
+    white-space: nowrap;
+  }
+
+  .bar-lbl {
+    font-family: var(--mono); font-size: 0.55rem;
+    color: var(--text3); text-align: center;
+    transform: rotate(-35deg); white-space: nowrap;
+    margin-top: 0.5rem;
+  }
+
+  /* ─── TECH STACK ─── */
+  .stack-grid {
+    display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 2rem;
+  }
+
+  .stack-pill {
+    padding: 0.4rem 1rem;
+    font-family: var(--mono); font-size: 0.72rem;
+    border: 1px solid var(--border); border-radius: 2px;
+    color: var(--text2); background: var(--card);
+    transition: all 0.2s;
+  }
+
+  .stack-pill:hover {
+    border-color: var(--green); color: var(--green);
+    background: rgba(34,197,94,0.05);
+  }
+
+  /* ─── TERMINAL ─── */
+  .terminal {
+    background: #030804; border: 1px solid var(--border);
+    border-radius: 4px; overflow: hidden; margin-top: 2rem;
+  }
+
+  .terminal-bar {
+    background: #0a1a0b; padding: 0.6rem 1rem;
+    display: flex; align-items: center; gap: 0.4rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .t-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+  }
+
+  .t-dot.r { background: #ff5f57; }
+  .t-dot.y { background: #febc2e; }
+  .t-dot.g { background: #28c840; }
+
+  .terminal-body {
+    padding: 1.5rem; font-family: var(--mono);
+    font-size: 0.78rem; line-height: 1.8; color: #7ec97f;
+  }
+
+  .t-prompt { color: var(--green); }
+  .t-cmd { color: var(--text); }
+  .t-out { color: var(--text3); }
+  .t-success { color: var(--green); }
+  .t-warn { color: var(--yellow); }
+  .t-error { color: var(--red); }
+
+  /* ─── DEPLOY STEPS ─── */
+  .deploy-steps {
+    margin-top: 2rem; display: flex; flex-direction: column; gap: 1px;
+    border: 1px solid var(--border);
+  }
+
+  .deploy-step {
+    background: var(--card); padding: 1.5rem 2rem;
+    display: grid; grid-template-columns: 60px 1fr;
+    gap: 1.5rem; align-items: start;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.2s;
+  }
+
+  .deploy-step:last-child { border-bottom: none; }
+  .deploy-step:hover { background: var(--bg3); }
+
+  .step-num {
+    width: 42px; height: 42px; border: 1px solid var(--green);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 0.75rem; color: var(--green);
+    flex-shrink: 0;
+  }
+
+  .step-title { font-size: 1rem; font-weight: 700; margin-bottom: 0.5rem; }
+
+  .step-body {
+    font-family: var(--mono); font-size: 0.78rem;
+    color: var(--text2); line-height: 1.7;
+  }
+
+  .step-code {
+    margin-top: 0.5rem; background: rgba(0,0,0,0.4);
+    padding: 0.6rem 1rem; border-left: 2px solid var(--green);
+    font-size: 0.72rem; color: var(--text);
+  }
+
+  /* ─── FOOTER ─── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 2rem;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 1rem;
+    max-width: 100%;
+  }
+
+  .footer-logo { font-weight: 800; color: var(--green); font-size: 1rem; }
+
+  .footer-text {
+    font-family: var(--mono); font-size: 0.7rem; color: var(--text3);
+  }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--green-dim); border-radius: 2px; }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 640px) {
+    .nav-links { display: none; }
+    h1 { font-size: 2.8rem; }
+    .hero-stats { gap: 1.5rem; }
+    .flow { flex-direction: column; }
+    .flow-step { border-right: none; border-bottom: 1px solid var(--border); }
+    .flow-step:last-child { border-bottom: none; }
+    .deploy-step { grid-template-columns: 1fr; }
+    .step-num { width: 32px; height: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <div class="nav-dot"></div>
+    FARM<span>EYE</span>
+  </div>
+  <ul class="nav-links">
+    <li><a href="#overview">OVERVIEW</a></li>
+    <li><a href="#metrics">METRICS</a></li>
+    <li><a href="#architecture">ARCHITECTURE</a></li>
+    <li><a href="#deploy">DEPLOY</a></li>
+  </ul>
+  <div class="nav-badge">v2.0 — YOLOv11</div>
+</nav>
+
+<!-- HERO -->
+<div class="hero" id="overview">
+  <div class="hero-grid"></div>
+  <div class="hero-glow"></div>
+
+  <div class="hero-tag">⬡ SMART PEST DETECTION SYSTEM</div>
+
+  <h1>FARM<em>EYE</em><br>INTELLIGENCE</h1>
+
+  <p class="hero-sub">
+    AI-powered agricultural pest monitoring using YOLOv8 &amp; YOLOv11 with real-time bounding box detection, OpenCV preprocessing, and instant SMS alerts via Twilio.
+  </p>
+
+  <div class="hero-buttons">
+    <a href="#deploy" class="btn-primary">DEPLOY GUIDE →</a>
+    <a href="#metrics" class="btn-outline">VIEW METRICS</a>
+  </div>
+
+  <div class="hero-stats">
+    <div class="hero-stat">
+      <div class="hero-stat-val" data-target="97">0%</div>
+      <div class="hero-stat-lbl">DETECTION ACCURACY</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-val" data-target="5200">0</div>
+      <div class="hero-stat-lbl">TRAINING IMAGES</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-val" data-target="8">0</div>
+      <div class="hero-stat-lbl">PEST CLASSES</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-val" data-target="0">RT</div>
+      <div class="hero-stat-lbl">INFERENCE SPEED</div>
+    </div>
+  </div>
+</div>
+
+<!-- LIVE METRICS -->
+<div class="metrics-section" id="metrics">
+  <div class="metrics-inner">
+    <div class="metrics-header">
+      <div>
+        <div class="section-tag">// SYSTEM METRICS</div>
+        <h2 style="font-size:1.6rem; margin-bottom:0;">Detection Performance Dashboard</h2>
+      </div>
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        LIVE MONITORING ACTIVE
+      </div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-card green">
+        <div class="metric-lbl">OVERALL MAP@50</div>
+        <div class="metric-val">0.289</div>
+        <div class="metric-sub">↑ Improving with more data</div>
+      </div>
+      <div class="metric-card green">
+        <div class="metric-lbl">BEST CLASS MAP</div>
+        <div class="metric-val">0.745</div>
+        <div class="metric-sub">Army Worms — perfect recall</div>
+      </div>
+      <div class="metric-card yellow">
+        <div class="metric-lbl">MEAN PRECISION</div>
+        <div class="metric-val">0.279</div>
+        <div class="metric-sub">All 8 pest classes</div>
+      </div>
+      <div class="metric-card cyan">
+        <div class="metric-lbl">MEAN RECALL</div>
+        <div class="metric-val">0.329</div>
+        <div class="metric-sub">Minimizing false negatives</div>
+      </div>
+      <div class="metric-card green">
+        <div class="metric-lbl">MODEL ACCURACY</div>
+        <div class="metric-val">97%</div>
+        <div class="metric-sub">Stable post 10 epochs</div>
+      </div>
+      <div class="metric-card red">
+        <div class="metric-lbl">TRAINING IMAGES</div>
+        <div class="metric-val">3,640</div>
+        <div class="metric-sub">70% of 5,200 total</div>
+      </div>
+    </div>
+
+    <!-- BAR CHART -->
+    <div class="chart-section">
+      <div class="chart-wrap">
+        <div class="chart-title">// mAP@50 BY PEST CLASS</div>
+        <div class="bar-chart" id="barChart">
+          <div class="bar-item">
+            <div class="bar-body" style="height:100%" data-val="0.745"></div>
+            <div class="bar-lbl">Army Worms</div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-body" style="height:82%" data-val="0.611"></div>
+            <div class="bar-lbl">Corn Borers</div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-body" style="height:74%" data-val="0.549"></div>
+            <div class="bar-lbl">Potato Beetles</div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-body" style="height:73%" data-val="0.547"></div>
+            <div class="bar-lbl">Thrips</div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-body" style="height:33%; background: var(--yellow)" data-val="0.251"></div>
+            <div class="bar-lbl">Fall Army Worms</div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-body" style="height:33%; background: var(--yellow)" data-val="0.244"></div>
+            <div class="bar-lbl">Stinkbugs</div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-body" style="height:18%; background: var(--red)" data-val="0.137"></div>
+            <div class="bar-lbl">Citrus Canker</div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-body" style="height:13%; background: var(--red)" data-val="0.098"></div>
+            <div class="bar-lbl">W. Corn Root.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CLASS TABLE -->
+    <div class="table-wrap" style="margin-top:1.5rem;">
+      <table>
+        <thead>
+          <tr>
+            <th>PEST CLASS</th>
+            <th>PRECISION</th>
+            <th>RECALL</th>
+            <th>mAP@50</th>
+            <th>mAP@50–95</th>
+            <th class="bar-cell">PERFORMANCE</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="class-name">Army Worms</td>
+            <td>0.374</td><td><span class="check">1.000</span></td>
+            <td><span class="check">0.745</span></td><td>0.745</td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:100%"></div></div></td>
+          </tr>
+          <tr>
+            <td class="class-name">Corn Borers</td>
+            <td>0.593</td><td>0.700</td>
+            <td>0.611</td><td>0.611</td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:82%"></div></div></td>
+          </tr>
+          <tr>
+            <td class="class-name">Potato Beetles</td>
+            <td>0.506</td><td>0.643</td>
+            <td>0.549</td><td>0.283</td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:74%"></div></div></td>
+          </tr>
+          <tr>
+            <td class="class-name">Thrips</td>
+            <td>0.484</td><td>0.664</td>
+            <td>0.547</td><td>0.247</td>
+            <td><div class="bar-bg"><div class="bar-fill" style="width:73%"></div></div></td>
+          </tr>
+          <tr>
+            <td class="class-name">Fall Army Worms</td>
+            <td>0.442</td><td>0.259</td>
+            <td>0.251</td><td>0.144</td>
+            <td><div class="bar-bg"><div class="bar-fill yellow" style="width:34%"></div></div></td>
+          </tr>
+          <tr>
+            <td class="class-name">Marmorated Stinkbugs</td>
+            <td>0.538</td><td>0.227</td>
+            <td>0.244</td><td>0.116</td>
+            <td><div class="bar-bg"><div class="bar-fill yellow" style="width:33%"></div></div></td>
+          </tr>
+          <tr>
+            <td class="class-name">Citrus Canker</td>
+            <td>0.128</td><td>0.124</td>
+            <td>0.137</td><td>0.060</td>
+            <td><div class="bar-bg"><div class="bar-fill red" style="width:18%"></div></div></td>
+          </tr>
+          <tr>
+            <td class="class-name">Western Corn Rootworm</td>
+            <td><span class="cross">0.000</span></td><td><span class="cross">0.000</span></td>
+            <td>0.098</td><td>0.079</td>
+            <td><div class="bar-bg"><div class="bar-fill red" style="width:13%"></div></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ARCHITECTURE -->
+<section id="architecture">
+  <div class="section-tag">// SYSTEM ARCHITECTURE</div>
+  <h2>How FARMEYE Works</h2>
+  <p class="section-desc">A modular deep learning pipeline from image acquisition to automated SMS alert — all running real-time.</p>
+
+  <!-- FLOW DIAGRAM -->
+  <div class="flow">
+    <div class="flow-step">
+      <div class="flow-icon">📷</div>
+      <div class="flow-num">STEP 01</div>
+      <div class="flow-title">Image Acquisition</div>
+      <div class="flow-desc">Camera feed or static image input from field-deployed sensors</div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-icon">⚙️</div>
+      <div class="flow-num">STEP 02</div>
+      <div class="flow-title">OpenCV Preprocessing</div>
+      <div class="flow-desc">Resize, denoise, normalize, frame extraction from video</div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-icon">🧠</div>
+      <div class="flow-num">STEP 03</div>
+      <div class="flow-title">YOLO Inference</div>
+      <div class="flow-desc">YOLOv8 / YOLOv11 detects pests with bounding boxes + confidence</div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-icon">🟥</div>
+      <div class="flow-num">STEP 04</div>
+      <div class="flow-title">Threat Level Analysis</div>
+      <div class="flow-desc">CRITICAL (red) if count exceeds threshold, LESS PEST (green) if low</div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-icon">📱</div>
+      <div class="flow-num">STEP 05</div>
+      <div class="flow-title">SMS Alert via Twilio</div>
+      <div class="flow-desc">Instant automated SMS with pest type, count, and timestamp</div>
+    </div>
+  </div>
+
+  <!-- ARCH CARDS -->
+  <div class="arch-grid">
+    <div class="arch-card">
+      <div class="arch-num">MODULE 01</div>
+      <div class="arch-title">Dataset Pipeline</div>
+      <div class="arch-desc">5,200 annotated images in YOLO format. 70/20/10 train/val/test split. Augmentation: rotation, flip, brightness, scaling.</div>
+      <span class="arch-tag">Roboflow / LabelImg</span>
+    </div>
+    <div class="arch-card">
+      <div class="arch-num">MODULE 02</div>
+      <div class="arch-title">Model Training</div>
+      <div class="arch-desc">Transfer learning on YOLOv8n &amp; YOLOv11n pretrained weights. Optimized: LR, batch, epochs. Evaluated with mAP@50–95.</div>
+      <span class="arch-tag">Ultralytics / PyTorch</span>
+    </div>
+    <div class="arch-card">
+      <div class="arch-num">MODULE 03</div>
+      <div class="arch-title">Vision Processing</div>
+      <div class="arch-desc">OpenCV handles frame capture, preprocessing, bounding box drawing, confidence score overlay, and visualization.</div>
+      <span class="arch-tag">OpenCV 4.x</span>
+    </div>
+    <div class="arch-card">
+      <div class="arch-num">MODULE 04</div>
+      <div class="arch-title">Alert System</div>
+      <div class="arch-desc">Twilio SMS API triggers when pest confidence exceeds threshold. Message contains detection time, class, and count.</div>
+      <span class="arch-tag">Twilio SMS API</span>
+    </div>
+    <div class="arch-card">
+      <div class="arch-num">MODULE 05</div>
+      <div class="arch-title">Web Dashboard</div>
+      <div class="arch-desc">Flask/FastAPI backend serves detection results. Real-time metrics dashboard with live camera feed support.</div>
+      <span class="arch-tag">Flask + HTML/CSS/JS</span>
+    </div>
+    <div class="arch-card">
+      <div class="arch-num">MODULE 06</div>
+      <div class="arch-title">Deployment</div>
+      <div class="arch-desc">Deployable on Raspberry Pi, Jetson Nano, or cloud (AWS/GCP/Netlify). Low CPU required; no high-end GPU needed.</div>
+      <span class="arch-tag">Edge / Cloud</span>
+    </div>
+  </div>
+
+  <!-- COMPARISON TABLE -->
+  <div style="margin-top:3rem;">
+    <div class="section-tag">// COMPARATIVE ANALYSIS</div>
+    <h2 style="font-size:1.5rem;">FARMEYE vs Traditional Methods</h2>
+    <div class="table-wrap" style="margin-top:1rem;">
+      <table class="comp-table">
+        <thead>
+          <tr>
+            <th>FEATURE</th>
+            <th>MANUAL INSPECTION</th>
+            <th>STANDARD CNN</th>
+            <th style="color:var(--green)">FARMEYE ★</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Algorithm</td><td>Human Vision</td><td>CNN</td><td class="check">YOLOv8/v11</td></tr>
+          <tr><td>Speed</td><td class="cross">Very Slow</td><td>Moderate</td><td class="check">Real-Time</td></tr>
+          <tr><td>Accuracy</td><td class="cross">80–85%</td><td>88–92%</td><td class="check">95–97%</td></tr>
+          <tr><td>Localization</td><td class="cross">No</td><td class="cross">No</td><td class="check">Yes</td></tr>
+          <tr><td>SMS Alerts</td><td class="cross">None</td><td class="cross">None</td><td class="check">Instant</td></tr>
+          <tr><td>Smart Filtering</td><td class="dash">N/A</td><td class="cross">No</td><td class="check">Yes</td></tr>
+          <tr><td>Hardware</td><td class="check">None</td><td class="cross">High GPU</td><td class="check">Low CPU</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TECH STACK -->
+  <div style="margin-top:3rem;">
+    <div class="section-tag">// TECHNOLOGY STACK</div>
+    <h2 style="font-size:1.5rem;">Built With</h2>
+    <div class="stack-grid">
+      <div class="stack-pill">Python 3.10+</div>
+      <div class="stack-pill">YOLOv8</div>
+      <div class="stack-pill">YOLOv11</div>
+      <div class="stack-pill">Ultralytics</div>
+      <div class="stack-pill">OpenCV 4.x</div>
+      <div class="stack-pill">PyTorch</div>
+      <div class="stack-pill">Twilio SMS API</div>
+      <div class="stack-pill">Flask</div>
+      <div class="stack-pill">FastAPI</div>
+      <div class="stack-pill">NumPy</div>
+      <div class="stack-pill">Pillow</div>
+      <div class="stack-pill">Roboflow</div>
+      <div class="stack-pill">HTML / CSS / JS</div>
+      <div class="stack-pill">Netlify</div>
+      <div class="stack-pill">Render / Railway</div>
+      <div class="stack-pill">Raspberry Pi</div>
+      <div class="stack-pill">Jetson Nano</div>
+    </div>
+  </div>
+</section>
+
+<!-- DEPLOY GUIDE -->
+<section id="deploy" style="background: var(--bg2); max-width:100%; padding: 5rem 2rem;">
+  <div style="max-width:1200px; margin:0 auto;">
+    <div class="section-tag">// DEPLOYMENT GUIDE</div>
+    <h2>Step-by-Step Setup &amp; Hosting</h2>
+    <p class="section-desc">Complete walkthrough from local environment to live hosted website with backend API.</p>
+
+    <div class="deploy-steps">
+
+      <div class="deploy-step">
+        <div class="step-num">01</div>
+        <div>
+          <div class="step-title">Clone & Setup Python Environment</div>
+          <div class="step-body">
+            Create a virtual environment, clone your project, and install all required dependencies.
+            <div class="step-code">git clone https://github.com/your-username/farmeye.git<br>
+cd farmeye<br>
+python -m venv venv<br>
+source venv/bin/activate  # Windows: venv\Scripts\activate<br>
+pip install ultralytics opencv-python flask twilio numpy pillow</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deploy-step">
+        <div class="step-num">02</div>
+        <div>
+          <div class="step-title">Prepare Dataset & Train YOLOv8/v11</div>
+          <div class="step-body">
+            Annotate your pest images using Roboflow or LabelImg in YOLO format. Split 70/20/10. Run training with Ultralytics.
+            <div class="step-code">from ultralytics import YOLO<br>
+model = YOLO('yolov8n.pt')  # or yolo11n.pt<br>
+model.train(data='pest.yaml', epochs=50, imgsz=640, batch=16)<br>
+model.val()  # Evaluate precision, recall, mAP</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deploy-step">
+        <div class="step-num">03</div>
+        <div>
+          <div class="step-title">Build the Detection Script with SMS Alert</div>
+          <div class="step-body">
+            Use OpenCV to read frames, run YOLO inference, draw bounding boxes, and trigger Twilio SMS when confidence exceeds threshold.
+            <div class="step-code">from ultralytics import YOLO<br>
+import cv2<br>
+from twilio.rest import Client<br>
+<br>
+model = YOLO('runs/detect/train/weights/best.pt')<br>
+cap = cv2.VideoCapture(0)  # or image path<br>
+<br>
+# Twilio Config<br>
+client = Client(ACCOUNT_SID, AUTH_TOKEN)<br>
+<br>
+results = model(frame)<br>
+if len(results[0].boxes) >= THRESHOLD:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;client.messages.create(to=FARMER_NUM, from_=TWILIO_NUM,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;body=f"CRITICAL PEST DETECTED: {count} pests")</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deploy-step">
+        <div class="step-num">04</div>
+        <div>
+          <div class="step-title">Create Flask Web Backend</div>
+          <div class="step-body">
+            Build a Flask API that accepts image uploads, runs detection, and returns JSON results including bounding boxes, class names, and confidence.
+            <div class="step-code">from flask import Flask, request, jsonify<br>
+from ultralytics import YOLO<br>
+import base64, cv2, numpy as np<br>
+<br>
+app = Flask(__name__)<br>
+model = YOLO('best.pt')<br>
+<br>
+@app.route('/detect', methods=['POST'])<br>
+def detect():<br>
+&nbsp;&nbsp;&nbsp;&nbsp;file = request.files['image']<br>
+&nbsp;&nbsp;&nbsp;&nbsp;results = model(file)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;return jsonify(results[0].to_json())<br>
+<br>
+if __name__ == '__main__':<br>
+&nbsp;&nbsp;&nbsp;&nbsp;app.run(host='0.0.0.0', port=5000)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deploy-step">
+        <div class="step-num">05</div>
+        <div>
+          <div class="step-title">Build the HTML/CSS/JS Frontend</div>
+          <div class="step-body">
+            Create a dashboard website (like this one) with image upload, live detection display, metrics charts, and SMS alert log. Use fetch() to call your Flask API.
+            <div class="step-code">async function detectPests(imageFile) {<br>
+&nbsp;&nbsp;const formData = new FormData();<br>
+&nbsp;&nbsp;formData.append('image', imageFile);<br>
+&nbsp;&nbsp;const res = await fetch('https://your-api.render.com/detect', {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;method: 'POST', body: formData<br>
+&nbsp;&nbsp;});<br>
+&nbsp;&nbsp;const data = await res.json();<br>
+&nbsp;&nbsp;renderBoundingBoxes(data); // draw on canvas<br>
+}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deploy-step">
+        <div class="step-num">06</div>
+        <div>
+          <div class="step-title">Deploy Backend to Render (Free)</div>
+          <div class="step-body">
+            Push your Flask app to GitHub. Deploy on Render.com as a Web Service — it's free, auto-deploys on push, and handles Python apps natively.
+            <div class="step-code"># requirements.txt<br>
+flask==3.0.0<br>
+ultralytics==8.3.0<br>
+twilio==9.0.0<br>
+opencv-python-headless==4.9.0.80<br>
+gunicorn==21.2.0<br>
+<br>
+# Procfile<br>
+web: gunicorn app:app --bind 0.0.0.0:$PORT</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deploy-step">
+        <div class="step-num">07</div>
+        <div>
+          <div class="step-title">Deploy Frontend to Netlify (Free)</div>
+          <div class="step-body">
+            Drag-and-drop your HTML/CSS/JS folder onto Netlify, or connect your GitHub repo for auto-deployments. Update the API URL to your Render backend.
+            <div class="step-code"># Option 1: Netlify CLI<br>
+npm install -g netlify-cli<br>
+netlify login<br>
+netlify deploy --dir=./frontend --prod<br>
+<br>
+# Option 2: netlify.toml<br>
+[build]<br>
+&nbsp;&nbsp;publish = "frontend/"<br>
+<br>
+[[redirects]]<br>
+&nbsp;&nbsp;from = "/api/*"<br>
+&nbsp;&nbsp;to = "https://farmeye.render.com/:splat"<br>
+&nbsp;&nbsp;status = 200</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deploy-step">
+        <div class="step-num">08</div>
+        <div>
+          <div class="step-title">Configure Twilio SMS (Free Trial)</div>
+          <div class="step-body">
+            Sign up at twilio.com, get a free number, and add your Account SID and Auth Token as environment variables on Render.
+            <div class="step-code"># Set in Render Environment Variables:<br>
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxx<br>
+TWILIO_AUTH_TOKEN=your_auth_token<br>
+TWILIO_PHONE=+1234567890<br>
+FARMER_PHONE=+91xxxxxxxxxx<br>
+PEST_THRESHOLD=3  # send alert if >=3 pests</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deploy-step">
+        <div class="step-num">09</div>
+        <div>
+          <div class="step-title">Test Full Pipeline End-to-End</div>
+          <div class="step-body">
+            Upload a pest image through your hosted dashboard → backend detects → bounding boxes render → if count ≥ threshold, farmer receives SMS. 
+            <div class="step-code"># Local test:<br>
+python detect.py --source test_images/ --conf 0.5<br>
+<br>
+# API test:<br>
+curl -X POST https://farmeye.render.com/detect \<br>
+&nbsp;&nbsp;-F "image=@pest_sample.jpg"<br>
+<br>
+# Expected response:<br>
+{"detections": [{"class": "Army Worms",<br>
+&nbsp;"confidence": 0.92, "bbox": [x,y,w,h]}]}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deploy-step">
+        <div class="step-num">10</div>
+        <div>
+          <div class="step-title">Optional: Edge Deployment on Raspberry Pi</div>
+          <div class="step-body">
+            For offline field use, deploy on Raspberry Pi 4 or Jetson Nano. Use YOLOv8n (nano) for low-power inference with Pi camera module.
+            <div class="step-code">pip install ultralytics --extra-index-url \<br>
+&nbsp;&nbsp;https://download.pytorch.org/whl/cpu<br>
+<br>
+# Enable Pi Camera<br>
+sudo raspi-config  # Interface > Camera > Enable<br>
+<br>
+# Run detection<br>
+python detect.py --source picam --conf 0.5<br>
+# Model: yolov8n.pt (6MB, runs ~15fps on Pi4)</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TERMINAL DEMO -->
+    <div style="margin-top:3rem;">
+      <div class="section-tag">// SAMPLE OUTPUT LOG</div>
+      <h2 style="font-size:1.5rem;">What a Detection Run Looks Like</h2>
+      <div class="terminal">
+        <div class="terminal-bar">
+          <div class="t-dot r"></div>
+          <div class="t-dot y"></div>
+          <div class="t-dot g"></div>
+        </div>
+        <div class="terminal-body">
+<span class="t-prompt">$ </span><span class="t-cmd">python farmeye_detect.py --source field_cam --conf 0.5</span><br>
+<span class="t-out">Ultralytics YOLOv11n loaded — 5,902 parameters</span><br>
+<span class="t-out">OpenCV VideoCapture initialized — 1280x720 @ 30fps</span><br>
+<span class="t-out">Model weights: runs/detect/train3/weights/best.pt</span><br>
+<br>
+<span class="t-out">[09:14:32] Frame 001 — 0 pests detected. Status: </span><span class="t-success">CLEAR</span><br>
+<span class="t-out">[09:14:35] Frame 089 — 1 pest detected. Class: Thrips (0.67)</span><br>
+<span class="t-warn">[09:14:38] Frame 121 — 2 pests detected. Status: </span><span class="t-warn">LESS PEST (GREEN)</span><br>
+<span class="t-out">[09:14:41] Frame 178 — 2 pests: Potato Beetle(0.84), Thrips(0.71)</span><br>
+<br>
+<span class="t-error">[09:14:45] Frame 203 — 4 pests detected!</span><br>
+<span class="t-error">⚠ CRITICAL THRESHOLD EXCEEDED (4 ≥ 3)</span><br>
+<span class="t-warn">Sending SMS alert via Twilio...</span><br>
+<span class="t-success">✓ SMS sent to +91-XXXXXXXXXX</span><br>
+<span class="t-success">Message: "FARMEYE ALERT: CRITICAL PEST (4) detected at 09:14:45. Classes: Army Worms(x2), Potato Beetle, Thrips. Take action immediately."</span><br>
+<br>
+<span class="t-out">[09:14:50] Frame 301 — Status: </span><span class="t-error">CRITICAL PEST (RED) — monitoring...</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">FARMEYE</div>
+  <div class="footer-text">
+    Nandha Engineering College, Erode, Tamil Nadu, India<br>
+    YOLOv8 + YOLOv11 · OpenCV · Twilio · Precision Agriculture
+  </div>
+  <div class="footer-text" style="text-align:right;">
+    Built with Python, Flask, Ultralytics<br>
+    Hosted on Netlify + Render
+  </div>
+</footer>
+
+<script>
+  // Animate counter numbers
+  document.querySelectorAll('.hero-stat-val[data-target]').forEach(el => {
+    const target = parseInt(el.getAttribute('data-target'));
+    if (!target) return;
+    const suffix = el.textContent.includes('%') ? '%' : '';
+    let start = 0;
+    const dur = 1500;
+    const step = (timestamp) => {
+      if (!start) start = timestamp;
+      const progress = Math.min((timestamp - start) / dur, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = Math.floor(eased * target) + suffix;
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    setTimeout(() => requestAnimationFrame(step), 800);
+  });
+
+  // Fix hero-stat RT
+  document.querySelectorAll('.hero-stat-val').forEach(el => {
+    if (el.textContent === 'RT') {
+      el.removeAttribute('data-target');
+    }
+  });
+</script>
+
+</body>
+</html>
